@@ -177,17 +177,7 @@ export function Kuis({
       const baru = { ...tersimpan, [String(nomor)]: res.pilihan };
       setTersimpan(baru);
 
-      if (terakhir) {
-        const akhir = await selesaiTryout(res.attemptId);
-        if ("error" in akhir) {
-          setError(akhir.error);
-          return;
-        }
-        habisRef.current = true;
-        setHasil(akhir.hasil);
-        window.scrollTo({ top: 0 });
-        return;
-      }
+      if (terakhir) return;
 
       const next = index + 1;
       setIndex(next);
@@ -374,7 +364,7 @@ export function Kuis({
             disabled={pending || !pilihan || sisa <= 0}
             className={`min-h-12 rounded-lg bg-cta px-4 text-sm font-semibold text-cta-ink transition hover:bg-cta-hover active:scale-[.99] disabled:opacity-60 ${FOKUS}`}
           >
-            {pending ? "Menyimpan…" : "Simpan dan Lanjutkan"}
+            {pending ? "Menyimpan…" : terakhir ? "Simpan" : "Simpan dan Lanjutkan"}
           </button>
           <div className="flex gap-2.5">
             <button

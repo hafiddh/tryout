@@ -17,6 +17,12 @@ export type Kategori = keyof typeof KATEGORI;
 
 export const KATEGORI_LIST = Object.keys(KATEGORI) as Kategori[];
 
+export const SKOR_KATEGORI = {
+  TWK: { maks: 150, ambang: 65 },
+  TIU: { maks: 175, ambang: 80 },
+  TKP: { maks: 225, ambang: 166 },
+} as const;
+
 export function isKategori(value: string): value is Kategori {
   return Object.hasOwn(KATEGORI, value);
 }

@@ -2,6 +2,11 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { hasDatabaseEnv, query } from "@/lib/db";
+import {
+  isKategori,
+  KATEGORI_LIST,
+  SKOR_KATEGORI,
+} from "@/lib/kategori";
 import { ambilPengguna } from "@/lib/session";
 import { HURUF, type Huruf, type Opsi } from "@/lib/soal";
 
@@ -80,10 +85,22 @@ async function Detail({ params }: Props) {
     );
   }
 
-  let soal: { nomor: number; opsi: Opsi }[];
+  let soal: {
+    nomor: number;
+    opsi: Opsi;
+    kategori: string | null;
+    jawaban: string | null;
+    skor_pilihan: Record<string, number> | null;
+  }[];
   try {
-    soal = await query<{ nomor: number; opsi: Opsi }>(
-      `select nomor, opsi from questions
+    soal = await query<{
+      nomor: number;
+      opsi: Opsi;
+      kategori: string | null;
+      jawaban: string | null;
+      skor_pilihan: Record<string, number> | null;
+    }>(
+      `select nomor, opsi, kategori, jawaban, skor_pilihan from questions
        where tryout = $1 and nomor is not null
        order by nomor`,
       [a.tryout],
@@ -98,13 +115,33 @@ async function Detail({ params }: Props) {
     const nilai = jawaban[String(s.nomor)];
     const pilihan =
       nilai && setHuruf.has(nilai) ? (nilai as Huruf) : null;
+    const kategori = s.kategori && isKategori(s.kategori) ? s.kategori : null;
+    let skor = 0;
+    if (pilihan) {
+      if (kategori === "TKP") {
+        skor = s.skor_pilihan?.[pilihan] ?? 0;
+      } else if (s.jawaban === pilihan) {
+        skor = 5;
+      }
+    }
     return {
       nomor: s.nomor,
       pilihan,
       teks: pilihan ? s.opsi[pilihan] : undefined,
+      kategori,
+      skor,
     };
   });
   const dijawab = items.filter((i) => i.pilihan).length;
+
+  const ringkasan = KATEGORI_LIST.map((kat) => {
+    const list = items.filter((i) => i.kategori === kat);
+    const skor = list.reduce((jumlah, i) => jumlah + i.skor, 0);
+    const { maks, ambang } = SKOR_KATEGORI[kat];
+    return { kat, skor, maks, ambang, lulus: skor >= ambang };
+  });
+  const totalSkor = ringkasan.reduce((jumlah, r) => jumlah + r.skor, 0);
+  const totalMaks = ringkasan.reduce((jumlah, r) => jumlah + r.maks, 0);
 
   return (
     <div className="flex flex-1 flex-col pb-8">
@@ -128,7 +165,41 @@ async function Detail({ params }: Props) {
         <p className="mt-2 text-4xl font-extrabold tabular-nums text-aksen">
           {dijawab}/{items.length}
         </p>
-        <p className="mt-1 text-sm text-muted">soal dijawab</p>
+        <p className="mt-1 text-sm text-muted">
+          soal dijawab · total skor {totalSkor}/{totalMaks}
+        </p>
+      </div>
+
+      <div className="mt-4 grid grid-cols-3 gap-2">
+        {ringkasan.map((r) => (
+          <div
+            key={r.kat}
+            className={`rounded-lg border p-3 text-center ${
+              r.lulus
+                ? "border-ok-border bg-ok-bg"
+                : "border-wrong-border bg-wrong-bg"
+            }`}
+          >
+            <p className="text-xs font-semibold text-muted">{r.kat}</p>
+            <p
+              className={`mt-1 text-xl font-extrabold tabular-nums ${
+                r.lulus ? "text-ok" : "text-wrong"
+              }`}
+            >
+              {r.skor}
+              <span className="text-xs font-semibold text-muted">
+                /{r.maks}
+              </span>
+            </p>
+            <p
+              className={`mt-0.5 text-[11px] font-semibold ${
+                r.lulus ? "text-ok" : "text-wrong"
+              }`}
+            >
+              {r.lulus ? "Lulus" : "Tidak lulus"} · min {r.ambang}
+            </p>
+          </div>
+        ))}
       </div>
 
       <h2 className="mb-3 mt-6 text-sm font-semibold text-ink">
@@ -144,17 +215,26 @@ async function Detail({ params }: Props) {
               {d.nomor}
             </span>
             {d.pilihan && d.teks ? (
-              <p className="text-sm leading-relaxed text-ink">
+              <p className="flex-1 text-sm leading-relaxed text-ink">
                 <span className="font-semibold text-aksen">
                   {d.pilihan}.
                 </span>{" "}
                 {d.teks}
               </p>
             ) : (
-              <p className="text-sm leading-relaxed text-muted">
+              <p className="flex-1 text-sm leading-relaxed text-muted">
                 Tidak dijawab
               </p>
             )}
+            <span
+              className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${
+                d.skor > 0
+                  ? "bg-ok-bg text-ok"
+                  : "bg-paper text-muted"
+              }`}
+            >
+              +{d.skor}
+            </span>
           </li>
         ))}
       </ol>
