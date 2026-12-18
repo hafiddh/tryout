@@ -40,8 +40,8 @@ export async function mulaiTryout() {
       [tryout],
     );
     await query(
-      `insert into attempts (user_id, tryout, total, jawaban, selesai, nomor_aktif)
-       values ($1, $2, $3, '{}'::jsonb, false, 1)`,
+      `insert into attempts (user_id, tryout, total, jawaban, dilihat, selesai, nomor_aktif)
+       values ($1, $2, $3, '{}'::jsonb, '{"1":true}'::jsonb, false, 1)`,
       [user.id, tryout, total[0]?.n ?? 0],
     );
   }

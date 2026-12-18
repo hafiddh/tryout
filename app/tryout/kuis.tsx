@@ -19,6 +19,7 @@ type Props = {
   nomorAwal: number | null;
   sisaDetik: number;
   tersimpan: Record<string, Huruf>;
+  dilihat: string[];
 };
 
 const FOKUS =
@@ -31,6 +32,7 @@ export function Kuis({
   nomorAwal,
   sisaDetik,
   tersimpan: tersimpanAwal,
+  dilihat: dilihatAwal,
 }: Props) {
   const [index, setIndex] = useState(() => {
     if (nomorAwal == null) return 0;
@@ -50,6 +52,15 @@ export function Kuis({
   const [hasil, setHasil] = useState<HasilKuis | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menuBuka, setMenuBuka] = useState(false);
+  const [terlihat, setTerlihat] = useState<Set<string>>(() => {
+    const s = new Set(dilihatAwal);
+    const awal =
+      (nomorAwal != null
+        ? soal.find((x) => x.nomor === nomorAwal)
+        : undefined) ?? soal[0];
+    if (awal) s.add(String(awal.nomor));
+    return s;
+  });
   const [sisa, setSisa] = useState(sisaDetik);
   const [pending, startTransition] = useTransition();
   const attemptIdRef = useRef(attemptId);
@@ -85,6 +96,8 @@ export function Kuis({
 
   const total = soal.length;
   const terjawab = Object.keys(tersimpan).length;
+  const jumlahTerlihat = soal.filter((s) => terlihat.has(String(s.nomor))).length;
+  const kuning = Math.max(0, jumlahTerlihat - terjawab);
 
   if (hasil) {
     return (
@@ -114,11 +127,22 @@ export function Kuis({
       ? `/soal-gambar/tryout-${tryout}/${current.nomor}-jawaban.png`
       : null);
 
+  function tandaiTerlihat(nomor: number) {
+    setTerlihat((prev) => {
+      const key = String(nomor);
+      if (prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+  }
+
   function keSoal(baru: number) {
     setIndex(baru);
     setPilihan(tersimpan[String(soal[baru].nomor)] ?? null);
     setError(null);
     const nomor = soal[baru].nomor;
+    tandaiTerlihat(nomor);
     startTransition(async () => {
       const res = await simpanPosisi(attemptId, nomor);
       if ("error" in res) {
@@ -168,6 +192,7 @@ export function Kuis({
       const next = index + 1;
       setIndex(next);
       setPilihan(baru[String(soal[next].nomor)] ?? null);
+      tandaiTerlihat(soal[next].nomor);
     });
   }
 
@@ -269,11 +294,15 @@ export function Kuis({
               className="mb-3 h-auto w-full rounded-md border border-line"
             />
           )}
-          <p className="text-[15px] font-medium leading-relaxed whitespace-pre-line text-ink">
+          {current.tabel && <TabelSoal tabel={current.tabel} />}
+          <p
+            className={`text-[15px] font-medium leading-relaxed whitespace-pre-line text-ink ${
+              current.tabel ? "mt-3" : ""
+            }`}
+          >
             <span className="mr-1.5 font-bold text-aksen">{current.nomor}.</span>
             {teksSoal(current.soal)}
           </p>
-          {current.tabel && <TabelSoal tabel={current.tabel} />}
           {gambarPilihan && (
             <img
               key={`p-${current.nomor}`}
@@ -411,13 +440,18 @@ export function Kuis({
                 Sudah dijawab ({terjawab})
               </span>
               <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-sm bg-amber-400" />
+                Sudah dilihat ({kuning})
+              </span>
+              <span className="inline-flex items-center gap-1.5">
                 <span className="size-2.5 rounded-sm bg-wrong" />
-                Belum ({total - terjawab})
+                Belum ({Math.max(0, total - jumlahTerlihat)})
               </span>
             </div>
             <div className="mt-3 grid grid-cols-5 gap-2">
               {soal.map((s, i) => {
                 const sudah = Boolean(tersimpan[String(s.nomor)]);
+                const dilihat = terlihat.has(String(s.nomor));
                 const aktif = i === index;
                 return (
                   <button
@@ -431,7 +465,9 @@ export function Kuis({
                     className={`flex h-10 items-center justify-center rounded-md border text-xs font-bold tabular-nums transition active:scale-[.97] ${FOKUS} ${
                       sudah
                         ? "border-ok-border bg-ok-bg text-ok"
-                        : "border-wrong-border bg-wrong-bg text-wrong"
+                        : dilihat
+                          ? "border-amber-300 bg-amber-100 text-amber-800"
+                          : "border-wrong-border bg-wrong-bg text-wrong"
                     } ${aktif ? "ring-2 ring-cta ring-offset-1" : ""}`}
                   >
                     {s.nomor}
@@ -471,15 +507,15 @@ function TabelSoal({ tabel }: { tabel: Tabel }) {
   const header = tabel.header ?? [];
   const baris = tabel.baris ?? [];
   return (
-    <div className="mt-3 overflow-x-auto rounded-md border border-line">
-      <table className="w-full text-left text-sm">
+    <div className="mt-3 overflow-x-auto">
+      <table className="mx-auto border-collapse text-center text-sm">
         {header.length > 0 && (
-          <thead className="bg-paper">
+          <thead>
             <tr>
               {header.map((h, i) => (
                 <th
                   key={i}
-                  className="border-b border-line px-3 py-2 text-xs font-semibold text-muted"
+                  className="border border-ink/70 px-3 py-1.5 text-xs font-semibold text-ink"
                 >
                   {h}
                 </th>
@@ -489,9 +525,12 @@ function TabelSoal({ tabel }: { tabel: Tabel }) {
         )}
         <tbody>
           {baris.map((row, r) => (
-            <tr key={r} className={r > 0 ? "border-t border-line" : ""}>
+            <tr key={r}>
               {row.map((cell, c) => (
-                <td key={c} className="px-3 py-2 text-ink">
+                <td
+                  key={c}
+                  className="border border-ink/70 px-3 py-1.5 tabular-nums text-ink"
+                >
                   {cell}
                 </td>
               ))}

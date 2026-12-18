@@ -38,16 +38,24 @@ async function buatDraft(
   tryout: number,
   nomorAktif: number | null,
   jawaban: Record<string, string> = {},
+  dilihat: Record<string, boolean> = {},
 ) {
   const total = await query<{ n: number }>(
     "select count(*)::int as n from questions where tryout = $1 and nomor is not null",
     [tryout],
   );
   const dibuat = await query<{ id: string }>(
-    `insert into attempts (user_id, tryout, total, jawaban, selesai, nomor_aktif)
-     values ($1, $2, $3, $4::jsonb, false, $5)
+    `insert into attempts (user_id, tryout, total, jawaban, dilihat, selesai, nomor_aktif)
+     values ($1, $2, $3, $4::jsonb, $5::jsonb, false, $6)
      returning id`,
-    [userId, tryout, total[0]?.n ?? 0, JSON.stringify(jawaban), nomorAktif],
+    [
+      userId,
+      tryout,
+      total[0]?.n ?? 0,
+      JSON.stringify(jawaban),
+      JSON.stringify(dilihat),
+      nomorAktif,
+    ],
   );
   return dibuat[0].id;
 }
@@ -99,10 +107,19 @@ export async function simpanJawaban(
       const rows = await query<{ id: string }>(
         `update attempts
          set jawaban = coalesce(jawaban, '{}'::jsonb) || jsonb_build_object($3::text, $4::text),
+             dilihat = coalesce(dilihat, '{}'::jsonb) || jsonb_build_object($3::text, true) || jsonb_build_object($7::text, true),
              nomor_aktif = $6
          where id = $1 and user_id = $2 and tryout = $5 and selesai = false
          returning id`,
-        [attemptIdInput, user.id, String(nomorInput), hurufInput, tryout, nomorAktif],
+        [
+          attemptIdInput,
+          user.id,
+          String(nomorInput),
+          hurufInput,
+          tryout,
+          nomorAktif,
+          String(nomorAktif),
+        ],
       );
       if (rows.length > 0) {
         return {
@@ -115,9 +132,13 @@ export async function simpanJawaban(
       return { error: "Waktu tryout sudah habis atau sesi berakhir." };
     }
 
-    const dibuat = await buatDraft(user.id, tryout, nomorAktif, {
-      [String(nomorInput)]: hurufInput,
-    });
+    const dibuat = await buatDraft(
+      user.id,
+      tryout,
+      nomorAktif,
+      { [String(nomorInput)]: hurufInput },
+      { [String(nomorInput)]: true, [String(nomorAktif)]: true },
+    );
     return {
       ok: true,
       attemptId: dibuat,
@@ -156,16 +177,19 @@ export async function simpanPosisi(
     if (attemptIdInput) {
       const rows = await query<{ id: string }>(
         `update attempts
-         set nomor_aktif = $3
+         set nomor_aktif = $3,
+             dilihat = coalesce(dilihat, '{}'::jsonb) || jsonb_build_object($5::text, true)
          where id = $1 and user_id = $2 and tryout = $4 and selesai = false
          returning id`,
-        [attemptIdInput, user.id, nomorInput, tryout],
+        [attemptIdInput, user.id, nomorInput, tryout, String(nomorInput)],
       );
       if (rows.length > 0) return { ok: true, attemptId: rows[0].id };
       return { error: "Waktu tryout sudah habis atau sesi berakhir." };
     }
 
-    const id = await buatDraft(user.id, tryout, nomorInput);
+    const id = await buatDraft(user.id, tryout, nomorInput, {}, {
+      [String(nomorInput)]: true,
+    });
     return { ok: true, attemptId: id };
   } catch {
     return { error: "Gagal menyimpan posisi soal. Coba lagi." };

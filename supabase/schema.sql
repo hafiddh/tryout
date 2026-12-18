@@ -36,6 +36,7 @@ create table if not exists public.attempts (
   total int check (total > 0),
   skor int check (skor between 0 and 100),
   jawaban jsonb,
+  dilihat jsonb not null default '{}'::jsonb,
   selesai boolean not null default true,
   nomor_aktif int check (nomor_aktif > 0),
   created_at timestamptz not null default now(),
@@ -65,6 +66,8 @@ alter table public.attempts
   add column if not exists tryout int check (tryout between 1 and 5);
 alter table public.attempts
   add column if not exists jawaban jsonb;
+alter table public.attempts
+  add column if not exists dilihat jsonb not null default '{}'::jsonb;
 alter table public.attempts
   add column if not exists selesai boolean not null default true;
 alter table public.attempts

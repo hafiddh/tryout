@@ -90,14 +90,16 @@ async function Tryout() {
   let nomorAwal: number | null = null;
   let sisaDetik = 0;
   const tersimpan: Record<string, Huruf> = {};
+  let dilihat: string[] = [];
   try {
     const drafts = await query<{
       id: string;
       jawaban: Record<string, string> | null;
       nomor_aktif: number | null;
       created_at: Date;
+      dilihat: Record<string, boolean> | null;
     }>(
-      `select id, jawaban, nomor_aktif, created_at from attempts
+      `select id, jawaban, nomor_aktif, created_at, dilihat from attempts
        where user_id = $1 and tryout = $2 and selesai = false
        order by created_at desc limit 1`,
       [user.id, tryout],
@@ -114,6 +116,9 @@ async function Tryout() {
           tersimpan[nomor] = huruf as Huruf;
         }
       }
+      dilihat = Object.keys(drafts[0].dilihat ?? {}).filter((k) =>
+        /^\d+$/.test(k),
+      );
     }
   } catch {
     // Gagal baca draft, perlakukan seperti tidak ada sesi.
@@ -129,6 +134,7 @@ async function Tryout() {
       nomorAwal={nomorAwal}
       sisaDetik={sisaDetik}
       tersimpan={tersimpan}
+      dilihat={dilihat}
     />
   );
 }
