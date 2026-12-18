@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -8,7 +10,7 @@ import {
   SKOR_KATEGORI,
 } from "@/lib/kategori";
 import { ambilPengguna } from "@/lib/session";
-import { HURUF, type Huruf, type Opsi } from "@/lib/soal";
+import { HURUF, type Huruf, type Opsi, type Tabel } from "@/lib/soal";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -91,6 +93,11 @@ async function Detail({ params }: Props) {
     kategori: string | null;
     jawaban: string | null;
     skor_pilihan: Record<string, number> | null;
+    pembahasan: string;
+    jenis: string | null;
+    tabel: Tabel | null;
+    gambar_soal_base64: string | null;
+    gambar_pilihan_base64: string | null;
   }[];
   try {
     soal = await query<{
@@ -99,8 +106,15 @@ async function Detail({ params }: Props) {
       kategori: string | null;
       jawaban: string | null;
       skor_pilihan: Record<string, number> | null;
+      pembahasan: string;
+      jenis: string | null;
+      tabel: Tabel | null;
+      gambar_soal_base64: string | null;
+      gambar_pilihan_base64: string | null;
     }>(
-      `select nomor, opsi, kategori, jawaban, skor_pilihan from questions
+      `select nomor, opsi, kategori, jawaban, skor_pilihan, pembahasan,
+              jenis, tabel, gambar_soal_base64, gambar_pilihan_base64
+       from questions
        where tryout = $1 and nomor is not null
        order by nomor`,
       [a.tryout],
@@ -130,6 +144,28 @@ async function Detail({ params }: Props) {
       teks: pilihan ? s.opsi[pilihan] : undefined,
       kategori,
       skor,
+      pembahasan: s.pembahasan,
+      kunci:
+        s.jawaban && setHuruf.has(s.jawaban)
+          ? (s.jawaban as Huruf)
+          : null,
+      teksKunci:
+        s.jawaban && setHuruf.has(s.jawaban)
+          ? s.opsi[s.jawaban as Huruf]
+          : undefined,
+      tabel: s.tabel,
+      gambarSoal:
+        s.gambar_soal_base64?.trim() ||
+        (s.jenis === "gambar"
+          ? gambarFile(`/soal-gambar/tryout-${a.tryout}/${s.nomor}.png`)
+          : null),
+      gambarPilihan:
+        s.gambar_pilihan_base64?.trim() ||
+        (s.jenis === "gambar"
+          ? gambarFile(
+              `/soal-gambar/tryout-${a.tryout}/${s.nomor}-jawaban.png`,
+            )
+          : null),
     };
   });
   const dijawab = items.filter((i) => i.pilihan).length;
@@ -209,35 +245,126 @@ async function Detail({ params }: Props) {
         {items.map((d) => (
           <li
             key={d.nomor}
-            className="flex items-start gap-3 rounded-lg border border-line bg-surface px-4 py-3"
+            className="rounded-lg border border-line bg-surface"
           >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-paper text-xs font-bold tabular-nums text-muted">
-              {d.nomor}
-            </span>
-            {d.pilihan && d.teks ? (
-              <p className="flex-1 text-sm leading-relaxed text-ink">
-                <span className="font-semibold text-aksen">
-                  {d.pilihan}.
-                </span>{" "}
-                {d.teks}
-              </p>
-            ) : (
-              <p className="flex-1 text-sm leading-relaxed text-muted">
-                Tidak dijawab
-              </p>
-            )}
-            <span
-              className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${
-                d.skor > 0
-                  ? "bg-ok-bg text-ok"
-                  : "bg-paper text-muted"
-              }`}
-            >
-              +{d.skor}
-            </span>
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-start gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-paper text-xs font-bold tabular-nums text-muted">
+                  {d.nomor}
+                </span>
+                {d.pilihan && d.teks ? (
+                  <p className="flex-1 text-sm leading-relaxed text-ink">
+                    <span className="font-semibold text-aksen">
+                      {d.pilihan}.
+                    </span>{" "}
+                    {d.teks}
+                  </p>
+                ) : (
+                  <p className="flex-1 text-sm leading-relaxed text-muted">
+                    Tidak dijawab
+                  </p>
+                )}
+                <span
+                  className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold tabular-nums ${
+                    d.skor > 0
+                      ? "bg-ok-bg text-ok"
+                      : "bg-paper text-muted"
+                  }`}
+                >
+                  +{d.skor}
+                </span>
+              </summary>
+              {(d.kunci || d.pembahasan || d.tabel || d.gambarSoal || d.gambarPilihan) && (
+                <div className="border-t border-line px-4 py-3">
+                  {d.gambarSoal && (
+                    <img
+                      src={srcGambar(d.gambarSoal)}
+                      alt={`Gambar soal nomor ${d.nomor}`}
+                      className="mb-3 h-auto w-full rounded-md border border-line"
+                    />
+                  )}
+                  {d.tabel && <TabelSoal tabel={d.tabel} />}
+                  {d.gambarPilihan && (
+                    <img
+                      src={srcGambar(d.gambarPilihan)}
+                      alt={`Gambar pilihan jawaban nomor ${d.nomor}`}
+                      className="mb-3 mt-3 h-auto w-full rounded-md border border-line"
+                    />
+                  )}
+                  {d.kunci && (
+                    <>
+                      <p className="text-xs font-semibold text-muted">
+                        Jawaban benar
+                      </p>
+                      <p className="mt-1 text-sm leading-relaxed font-semibold text-ok">
+                        {d.kunci}. {d.teksKunci}
+                      </p>
+                    </>
+                  )}
+                  {d.pembahasan && (
+                    <>
+                      <p className="mt-3 text-xs font-semibold text-muted">
+                        Pembahasan
+                      </p>
+                      <p className="mt-1 text-sm leading-relaxed whitespace-pre-line text-ink">
+                        {d.pembahasan}
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+            </details>
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+function gambarFile(url: string) {
+  return existsSync(path.join(process.cwd(), "public", url)) ? url : null;
+}
+
+function srcGambar(nilai: string) {
+  if (nilai.startsWith("data:image/") || nilai.startsWith("/")) return nilai;
+  return `data:image/png;base64,${nilai}`;
+}
+
+function TabelSoal({ tabel }: { tabel: Tabel }) {
+  const header = tabel.header ?? [];
+  const baris = tabel.baris ?? [];
+  return (
+    <div className="my-3 overflow-x-auto">
+      <table className="mx-auto border-collapse text-center text-sm">
+        {header.length > 0 && (
+          <thead>
+            <tr>
+              {header.map((h, i) => (
+                <th
+                  key={i}
+                  className="border border-ink/70 px-3 py-1.5 text-xs font-semibold text-ink"
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+        )}
+        <tbody>
+          {baris.map((row, r) => (
+            <tr key={r}>
+              {row.map((cell, c) => (
+                <td
+                  key={c}
+                  className="border border-ink/70 px-3 py-1.5 tabular-nums text-ink"
+                >
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
