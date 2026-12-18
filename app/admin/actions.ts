@@ -100,14 +100,12 @@ export async function simpanKunci(
   return { ok: true, updated: rows.length, tidakAda };
 }
 
-export async function resetSesi(
-  userId: string,
-): Promise<{ ok: true } | { error: string }> {
+export async function resetSesi(userId: string): Promise<void> {
   const user = await ambilPengguna();
-  if (!user) return { error: "Sesi berakhir. Silakan masuk kembali." };
-  if (!isAdmin(user.email)) return { error: "Halaman ini khusus admin." };
+  if (!user) return;
+  if (!isAdmin(user.email)) return;
   if (typeof userId !== "string" || userId.length === 0 || userId.length > 255) {
-    return { error: "Pengguna tidak valid." };
+    return;
   }
 
   try {
@@ -118,10 +116,9 @@ export async function resetSesi(
       userId,
     ]);
   } catch {
-    return { error: "Gagal mereset sesi. Coba lagi." };
+    return;
   }
 
   revalidatePath("/admin");
   revalidatePath("/");
-  return { ok: true };
 }
