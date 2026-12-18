@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f6f4ef;
+  --color-surface: #ffffff;
+  --color-ink: #14181f;
+  --color-muted: #5b6472;
+  --color-line: #dedbd3;
+  --color-cta: #1b3a5b;
+  --color-cta-hover: #142c46;
+  --color-cta-ink: #ffffff;
+  --color-aksen: #9a4508;
+  --color-aksen-ink: #ffffff;
+  --color-aksen-bg: #f5ead9;
+  --color-ok: #047857;
+  --color-ok-bg: #ecfdf5;
+  --color-ok-border: #a7f3d0;
+  --color-wrong: #b91c1c;
+  --color-wrong-bg: #fef2f2;
+  --color-wrong-border: #fecaca;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-jakarta), system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select,
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
