@@ -130,14 +130,23 @@ async function Detail({ params }: Props) {
     const pilihan =
       nilai && setHuruf.has(nilai) ? (nilai as Huruf) : null;
     const kategori = s.kategori && isKategori(s.kategori) ? s.kategori : null;
+    const bobot = s.skor_pilihan;
     let skor = 0;
     if (pilihan) {
-      if (kategori === "TKP") {
-        skor = s.skor_pilihan?.[pilihan] ?? 0;
+      if (bobot) {
+        skor = bobot[pilihan] ?? 0;
       } else if (s.jawaban === pilihan) {
         skor = 5;
       }
     }
+    const kunciList: Huruf[] = bobot
+      ? (() => {
+          const tertinggi = Math.max(...HURUF.map((h) => bobot[h] ?? 0));
+          return HURUF.filter((h) => (bobot[h] ?? 0) === tertinggi);
+        })()
+      : s.jawaban && setHuruf.has(s.jawaban)
+        ? [s.jawaban as Huruf]
+        : [];
     return {
       nomor: s.nomor,
       pilihan,
@@ -145,14 +154,11 @@ async function Detail({ params }: Props) {
       kategori,
       skor,
       pembahasan: s.pembahasan,
-      kunci:
-        s.jawaban && setHuruf.has(s.jawaban)
-          ? (s.jawaban as Huruf)
-          : null,
-      teksKunci:
-        s.jawaban && setHuruf.has(s.jawaban)
-          ? s.opsi[s.jawaban as Huruf]
-          : undefined,
+      kunci: kunciList,
+      teksKunci: kunciList
+        .map((h) => s.opsi[h])
+        .filter(Boolean)
+        .join("; "),
       tabel: s.tabel,
       gambarSoal:
         s.gambar_soal_base64?.trim() ||
@@ -274,7 +280,7 @@ async function Detail({ params }: Props) {
                   +{d.skor}
                 </span>
               </summary>
-              {(d.kunci || d.pembahasan || d.tabel || d.gambarSoal || d.gambarPilihan) && (
+              {(d.kunci.length > 0 || d.pembahasan || d.tabel || d.gambarSoal || d.gambarPilihan) && (
                 <div className="border-t border-line px-4 py-3">
                   {d.gambarSoal && (
                     <img
@@ -291,13 +297,13 @@ async function Detail({ params }: Props) {
                       className="mb-3 mt-3 h-auto w-full rounded-md border border-line"
                     />
                   )}
-                  {d.kunci && (
+                  {d.kunci.length > 0 && (
                     <>
                       <p className="text-xs font-semibold text-muted">
                         Jawaban benar
                       </p>
                       <p className="mt-1 text-sm leading-relaxed font-semibold text-ok">
-                        {d.kunci}. {d.teksKunci}
+                        {d.kunci.join(", ")}. {d.teksKunci}
                       </p>
                     </>
                   )}
