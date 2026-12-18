@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { finalisasiKedaluwarsa } from "@/lib/attempt";
 import { hasDatabaseEnv, query } from "@/lib/db";
 import { ambilPengguna } from "@/lib/session";
 import { HURUF, type Huruf, type Soal } from "@/lib/soal";
+import { DURASI_MENIT } from "@/lib/tryout";
 import { Kuis } from "./kuis";
 
 export default function Page() {
@@ -78,16 +80,24 @@ async function Tryout() {
     );
   }
 
+  try {
+    await finalisasiKedaluwarsa(user.id);
+  } catch {
+    // lanjut cek draft di bawah
+  }
+
   let attemptId: string | null = null;
   let nomorAwal: number | null = null;
+  let sisaDetik = 0;
   const tersimpan: Record<string, Huruf> = {};
   try {
     const drafts = await query<{
       id: string;
       jawaban: Record<string, string> | null;
       nomor_aktif: number | null;
+      created_at: Date;
     }>(
-      `select id, jawaban, nomor_aktif from attempts
+      `select id, jawaban, nomor_aktif, created_at from attempts
        where user_id = $1 and tryout = $2 and selesai = false
        order by created_at desc limit 1`,
       [user.id, tryout],
@@ -95,6 +105,9 @@ async function Tryout() {
     if (drafts[0]) {
       attemptId = drafts[0].id;
       nomorAwal = drafts[0].nomor_aktif ?? null;
+      const batas =
+        new Date(drafts[0].created_at).getTime() + DURASI_MENIT * 60_000;
+      sisaDetik = Math.max(0, Math.floor((batas - Date.now()) / 1000));
       const setHuruf = new Set<string>(HURUF);
       for (const [nomor, huruf] of Object.entries(drafts[0].jawaban ?? {})) {
         if (/^\d+$/.test(nomor) && setHuruf.has(huruf)) {
@@ -103,8 +116,10 @@ async function Tryout() {
       }
     }
   } catch {
-    // Tanpa draft, tryout tetap bisa dimulai dari awal.
+    // Gagal baca draft, perlakukan seperti tidak ada sesi.
   }
+
+  if (attemptId == null || sisaDetik <= 0) redirect("/");
 
   return (
     <Kuis
@@ -112,6 +127,7 @@ async function Tryout() {
       soal={soal}
       attemptId={attemptId}
       nomorAwal={nomorAwal}
+      sisaDetik={sisaDetik}
       tersimpan={tersimpan}
     />
   );

@@ -1,8 +1,9 @@
 import { signOut } from "@/app/actions/auth";
-import { pilihTryout } from "@/app/actions/tryout";
+import { mulaiTryout, pilihTryout } from "@/app/actions/tryout";
 import { GoogleSignIn } from "@/app/google-sign-in";
 import { SubmitButton } from "@/app/submit-button";
 import { isAdmin } from "@/lib/admin";
+import { finalisasiKedaluwarsa } from "@/lib/attempt";
 import { hasDatabaseEnv, query } from "@/lib/db";
 import { ambilPengguna } from "@/lib/session";
 import { TRYOUT_AKTIF, TRYOUT_LIST } from "@/lib/tryout";
@@ -40,6 +41,12 @@ async function HomeContent() {
 
   const user = await ambilPengguna();
   if (!user) return <Login />;
+
+  try {
+    await finalisasiKedaluwarsa(user.id);
+  } catch {
+    // abaikan, lanjut muat data
+  }
 
   let attempts: Attempt[] = [];
   try {
@@ -191,20 +198,24 @@ function Dashboard({
             Pilih tryout dulu untuk mulai latihan.
           </p>
         ) : (
-          <Link
-            href="/tryout"
-            className="flex min-h-14 items-center justify-between gap-3 rounded-lg bg-cta px-5 py-4 text-sm font-semibold text-cta-ink transition hover:bg-cta-hover active:scale-[.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
-          >
-            <span>
-              {lanjutan ? `Lanjutkan Tryout ${tryout}` : `Mulai Tryout ${tryout}`}
-              {lanjutan?.nomor != null && (
-                <span className="mt-0.5 block text-xs font-medium opacity-80">
-                  Soal {lanjutan.nomor}
-                </span>
-              )}
-            </span>
-            <span aria-hidden="true">→</span>
-          </Link>
+          <form action={mulaiTryout}>
+            <SubmitButton
+              pendingText="Menyiapkan…"
+              className="flex min-h-14 w-full items-center justify-between gap-3 rounded-lg bg-cta px-5 py-4 text-left text-sm font-semibold text-cta-ink transition hover:bg-cta-hover active:scale-[.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+            >
+              <span>
+                {lanjutan
+                  ? `Lanjutkan Tryout ${tryout}`
+                  : `Mulai Tryout ${tryout}`}
+                {lanjutan?.nomor != null && (
+                  <span className="mt-0.5 block text-xs font-medium opacity-80">
+                    Soal {lanjutan.nomor}
+                  </span>
+                )}
+              </span>
+              <span aria-hidden="true">→</span>
+            </SubmitButton>
+          </form>
         )}
       </section>
 

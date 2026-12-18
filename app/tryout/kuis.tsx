@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { mulaiTryout } from "@/app/actions/tryout";
 import {
   HURUF,
   type HasilKuis,
@@ -16,6 +17,7 @@ type Props = {
   soal: Soal[];
   attemptId: string | null;
   nomorAwal: number | null;
+  sisaDetik: number;
   tersimpan: Record<string, Huruf>;
 };
 
@@ -27,6 +29,7 @@ export function Kuis({
   soal,
   attemptId: attemptAwal,
   nomorAwal,
+  sisaDetik,
   tersimpan: tersimpanAwal,
 }: Props) {
   const [index, setIndex] = useState(() => {
@@ -47,7 +50,38 @@ export function Kuis({
   const [hasil, setHasil] = useState<HasilKuis | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menuBuka, setMenuBuka] = useState(false);
+  const [sisa, setSisa] = useState(sisaDetik);
   const [pending, startTransition] = useTransition();
+  const attemptIdRef = useRef(attemptId);
+  const habisRef = useRef(false);
+
+  useEffect(() => {
+    attemptIdRef.current = attemptId;
+  }, [attemptId]);
+
+  useEffect(() => {
+    const target = Date.now() + sisaDetik * 1000;
+    const tick = () => {
+      const s = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+      setSisa(s);
+      if (s <= 0 && !habisRef.current) {
+        habisRef.current = true;
+        const id = attemptIdRef.current;
+        startTransition(async () => {
+          const res = await selesaiTryout(id);
+          if ("error" in res) {
+            setError(res.error);
+            return;
+          }
+          setHasil(res.hasil);
+          window.scrollTo({ top: 0 });
+        });
+      }
+    };
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const total = soal.length;
   const terjawab = Object.keys(tersimpan).length;
@@ -59,12 +93,9 @@ export function Kuis({
         soal={soal}
         hasil={hasil}
         onUlangi={() => {
-          setHasil(null);
-          setAttemptId(null);
-          setTersimpan({});
-          setPilihan(null);
-          setIndex(0);
-          setError(null);
+          startTransition(async () => {
+            await mulaiTryout();
+          });
         }}
       />
     );
@@ -128,6 +159,7 @@ export function Kuis({
           setError(akhir.error);
           return;
         }
+        habisRef.current = true;
         setHasil(akhir.hasil);
         window.scrollTo({ top: 0 });
         return;
@@ -147,6 +179,7 @@ export function Kuis({
         setError(res.error);
         return;
       }
+      habisRef.current = true;
       setHasil(res.hasil);
       window.scrollTo({ top: 0 });
     });
@@ -196,9 +229,18 @@ export function Kuis({
             </span>
           )}
         </div>
-        <span className="shrink-0 tabular-nums">
-          Soal {current.nomor} · {index + 1}/{total}
-        </span>
+        <div className="shrink-0 text-right">
+          <span
+            className={`block font-semibold tabular-nums ${
+              sisa <= 300 ? "text-wrong" : "text-ink"
+            }`}
+          >
+            Sisa {formatSisa(sisa)}
+          </span>
+          <span className="tabular-nums">
+            Soal {current.nomor} · {index + 1}/{total}
+          </span>
+        </div>
       </div>
       <div
         className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-line"
@@ -300,7 +342,7 @@ export function Kuis({
           <button
             type="button"
             onClick={simpanDanLanjut}
-            disabled={pending || !pilihan}
+            disabled={pending || !pilihan || sisa <= 0}
             className={`min-h-12 rounded-lg bg-cta px-4 text-sm font-semibold text-cta-ink transition hover:bg-cta-hover active:scale-[.99] disabled:opacity-60 ${FOKUS}`}
           >
             {pending ? "Menyimpan…" : "Simpan dan Lanjutkan"}
@@ -309,7 +351,7 @@ export function Kuis({
             <button
               type="button"
               onClick={() => keSoal(Math.max(0, index - 1))}
-              disabled={index === 0 || pending}
+              disabled={index === 0 || pending || sisa <= 0}
               className={`min-h-12 flex-1 rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink transition hover:border-cta disabled:opacity-40 ${FOKUS}`}
             >
               Sebelumnya
@@ -318,7 +360,7 @@ export function Kuis({
               <button
                 type="button"
                 onClick={selesai}
-                disabled={pending}
+                disabled={pending || sisa <= 0}
                 className={`min-h-12 flex-[1.4] rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink transition hover:border-cta disabled:opacity-60 ${FOKUS}`}
               >
                 Selesai & lihat hasil
@@ -327,7 +369,7 @@ export function Kuis({
               <button
                 type="button"
                 onClick={() => keSoal(Math.min(total - 1, index + 1))}
-                disabled={pending}
+                disabled={pending || sisa <= 0}
                 className={`min-h-12 flex-[1.4] rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink transition hover:border-cta disabled:opacity-60 ${FOKUS}`}
               >
                 Berikutnya
@@ -402,6 +444,15 @@ export function Kuis({
       )}
     </div>
   );
+}
+
+function formatSisa(detik: number) {
+  const j = Math.floor(detik / 3600);
+  const m = Math.floor((detik % 3600) / 60);
+  const d = detik % 60;
+  const mm = String(m).padStart(2, "0");
+  const ss = String(d).padStart(2, "0");
+  return j > 0 ? `${j}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
 function teksSoal(soal: string) {

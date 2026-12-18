@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { SubmitButton } from "@/app/submit-button";
+import { finalisasiKedaluwarsa } from "@/lib/attempt";
 import { hasDatabaseEnv, query } from "@/lib/db";
 import { isAdmin } from "@/lib/admin";
 import { ambilPengguna } from "@/lib/session";
@@ -59,6 +60,12 @@ async function AdminContent() {
         teks="Email akun ini tidak terdaftar di ADMIN_EMAILS."
       />
     );
+  }
+
+  try {
+    await finalisasiKedaluwarsa();
+  } catch {
+    // abaikan, lanjut muat data
   }
 
   let sesi: SesiUser[] = [];

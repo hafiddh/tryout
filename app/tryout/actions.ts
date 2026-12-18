@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { finalisasiKedaluwarsa } from "@/lib/attempt";
 import { query } from "@/lib/db";
 import { ambilPengguna, type Pengguna } from "@/lib/session";
 import { HURUF, type HasilItem, type HasilKuis, type Huruf } from "@/lib/soal";
@@ -92,6 +93,8 @@ export async function simpanJawaban(
   const nomorAktif = nomorBerikutInput ?? nomorInput;
 
   try {
+    await finalisasiKedaluwarsa(user.id);
+
     if (attemptIdInput) {
       const rows = await query<{ id: string }>(
         `update attempts
@@ -109,6 +112,7 @@ export async function simpanJawaban(
           pilihan: hurufInput as Huruf,
         };
       }
+      return { error: "Waktu tryout sudah habis atau sesi berakhir." };
     }
 
     const dibuat = await buatDraft(user.id, tryout, nomorAktif, {
@@ -147,6 +151,8 @@ export async function simpanPosisi(
     );
     if (ada.length === 0) return { error: "Soal tidak ditemukan." };
 
+    await finalisasiKedaluwarsa(user.id);
+
     if (attemptIdInput) {
       const rows = await query<{ id: string }>(
         `update attempts
@@ -156,6 +162,7 @@ export async function simpanPosisi(
         [attemptIdInput, user.id, nomorInput, tryout],
       );
       if (rows.length > 0) return { ok: true, attemptId: rows[0].id };
+      return { error: "Waktu tryout sudah habis atau sesi berakhir." };
     }
 
     const id = await buatDraft(user.id, tryout, nomorInput);
@@ -191,6 +198,8 @@ export async function selesaiTryout(
 
   let jawaban: Record<string, string> = {};
   try {
+    await finalisasiKedaluwarsa(user.id);
+
     if (attemptIdInput) {
       const selesai = await query<{ jawaban: Record<string, string> | null }>(
         `update attempts
@@ -199,10 +208,19 @@ export async function selesaiTryout(
          returning jawaban`,
         [attemptIdInput, user.id, tryout],
       );
-      if (selesai.length === 0) {
-        return { error: "Sesi jawaban sudah berakhir. Muat ulang beranda." };
+      if (selesai.length > 0) {
+        jawaban = selesai[0].jawaban ?? {};
+      } else {
+        const sudah = await query<{ jawaban: Record<string, string> | null }>(
+          `select jawaban from attempts
+           where id = $1 and user_id = $2 and tryout = $3 and selesai = true`,
+          [attemptIdInput, user.id, tryout],
+        );
+        if (sudah.length === 0) {
+          return { error: "Sesi jawaban tidak ditemukan. Muat ulang beranda." };
+        }
+        jawaban = sudah[0].jawaban ?? {};
       }
-      jawaban = selesai[0].jawaban ?? {};
     } else {
       await query(
         `insert into attempts (user_id, tryout, total, jawaban, selesai)
