@@ -99,3 +99,29 @@ export async function simpanKunci(
   revalidatePath("/admin");
   return { ok: true, updated: rows.length, tidakAda };
 }
+
+export async function resetSesi(
+  userId: string,
+): Promise<{ ok: true } | { error: string }> {
+  const user = await ambilPengguna();
+  if (!user) return { error: "Sesi berakhir. Silakan masuk kembali." };
+  if (!isAdmin(user.email)) return { error: "Halaman ini khusus admin." };
+  if (typeof userId !== "string" || userId.length === 0 || userId.length > 255) {
+    return { error: "Pengguna tidak valid." };
+  }
+
+  try {
+    await query("delete from attempts where user_id = $1 and selesai = false", [
+      userId,
+    ]);
+    await query("update users set active_tryout = null where id = $1", [
+      userId,
+    ]);
+  } catch {
+    return { error: "Gagal mereset sesi. Coba lagi." };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/");
+  return { ok: true };
+}
