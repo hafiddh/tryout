@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { Suspense } from "react";
 import { signOut } from "@/app/actions/auth";
 import { pilihTryout } from "@/app/actions/tryout";
 import { GoogleSignIn } from "@/app/google-sign-in";
@@ -8,6 +6,8 @@ import { isAdmin } from "@/lib/admin";
 import { hasDatabaseEnv, query } from "@/lib/db";
 import { ambilPengguna } from "@/lib/session";
 import { TRYOUT_AKTIF, TRYOUT_LIST } from "@/lib/tryout";
+import Link from "next/link";
+import { Suspense } from "react";
 
 type Attempt = {
   id: string;
@@ -53,12 +53,28 @@ async function HomeContent() {
     attempts = [];
   }
 
+  let lanjutan: { nomor: number | null } | null = null;
+  if (user.active_tryout != null) {
+    try {
+      const draft = await query<{ nomor_aktif: number | null }>(
+        `select nomor_aktif from attempts
+         where user_id = $1 and tryout = $2 and selesai = false
+         order by created_at desc limit 1`,
+        [user.id, user.active_tryout],
+      );
+      if (draft[0]) lanjutan = { nomor: draft[0].nomor_aktif ?? null };
+    } catch {
+      lanjutan = null;
+    }
+  }
+
   return (
     <Dashboard
       nama={user.name}
       email={user.email}
       attempts={attempts}
       tryout={user.active_tryout}
+      lanjutan={lanjutan}
     />
   );
 }
@@ -104,11 +120,13 @@ function Dashboard({
   email,
   attempts,
   tryout,
+  lanjutan,
 }: {
   nama: string;
   email: string;
   attempts: Attempt[];
   tryout: number | null;
+  lanjutan: { nomor: number | null } | null;
 }) {
   return (
     <div className="flex flex-1 flex-col gap-7">
@@ -131,11 +149,11 @@ function Dashboard({
           <h2 id="pilih-tryout" className="text-sm font-semibold text-ink">
             Pilih tryout
           </h2>
-          {tryout != null && (
+          {/* {tryout != null && (
             <span className="rounded-md bg-aksen-bg px-2 py-1 text-xs font-extrabold text-aksen">
               Sedang aktif: Tryout {tryout}
             </span>
-          )}
+          )} */}
         </div>
         <div className="grid grid-cols-5 gap-2">
           {TRYOUT_LIST.map((n) => {
@@ -177,7 +195,14 @@ function Dashboard({
             href="/tryout"
             className="flex min-h-14 items-center justify-between gap-3 rounded-lg bg-cta px-5 py-4 text-sm font-semibold text-cta-ink transition hover:bg-cta-hover active:scale-[.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
           >
-            <span>Mulai Tryout {tryout}</span>
+            <span>
+              {lanjutan ? `Lanjutkan Tryout ${tryout}` : `Mulai Tryout ${tryout}`}
+              {lanjutan?.nomor != null && (
+                <span className="mt-0.5 block text-xs font-medium opacity-80">
+                  Soal {lanjutan.nomor}
+                </span>
+              )}
+            </span>
             <span aria-hidden="true">→</span>
           </Link>
         )}
@@ -200,10 +225,11 @@ function Dashboard({
                   ? `${a.benar ?? 0}/${a.total ?? 0} benar`
                   : `${dijawab}/${a.total ?? 0} dijawab`;
               return (
-                <li
-                  key={a.id}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3"
-                >
+                <li key={a.id}>
+                  <Link
+                    href={`/riwayat/${a.id}`}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-3 transition hover:border-cta active:scale-[.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+                  >
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-ink">
                       {a.tryout != null
@@ -226,6 +252,7 @@ function Dashboard({
                   >
                     {a.skor != null ? a.skor : `${dijawab}/${a.total ?? 0}`}
                   </span>
+                  </Link>
                 </li>
               );
             })}

@@ -154,24 +154,25 @@ export function Kuis({
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex items-center justify-between gap-3 pt-1">
-        <div className="flex items-center gap-1">
-          <Link
-            href="/"
-            className={`-ml-1 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-muted transition hover:text-ink ${FOKUS}`}
-          >
-            ← Beranda
-          </Link>
+      <header className="flex items-center justify-between gap-2 pt-1">
+        <Link
+          href="/"
+          className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink transition hover:border-cta active:scale-[.99] ${FOKUS}`}
+        >
+          <span aria-hidden="true">←</span>
+          Beranda
+        </Link>
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={() => setMenuBuka(true)}
             aria-label="Daftar soal"
             aria-expanded={menuBuka}
-            className={`inline-flex size-11 items-center justify-center rounded-lg text-muted transition hover:bg-paper hover:text-ink ${FOKUS}`}
+            className={`inline-flex min-h-11 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink transition hover:border-cta active:scale-[.99] ${FOKUS}`}
           >
             <svg
-              width="20"
-              height="20"
+              width="16"
+              height="16"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -181,22 +182,20 @@ export function Kuis({
             >
               <path d="M4 6h16M4 12h16M4 18h16" />
             </svg>
+            Pilih Nomor
           </button>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {current.kategori && (
-            <span className="rounded-md bg-paper px-2 py-1 text-xs font-extrabold text-muted">
-              {current.kategori}
-            </span>
-          )}
-          <span className="rounded-md bg-aksen-bg px-2 py-1 text-xs font-extrabold text-aksen">
-            Tryout {tryout}
-          </span>
         </div>
       </header>
 
       <div className="mt-3 flex items-center justify-between gap-3 text-xs font-medium text-muted">
-        <h1 className="truncate font-medium">Tryout {tryout}</h1>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <h1 className="truncate font-medium">Tryout {tryout}</h1>
+          {current.kategori && (
+            <span className="shrink-0 rounded-full border border-line bg-paper px-2 py-0.5 text-[11px] font-extrabold text-muted">
+              {current.kategori}
+            </span>
+          )}
+        </div>
         <span className="shrink-0 tabular-nums">
           Soal {current.nomor} · {index + 1}/{total}
         </span>
@@ -217,16 +216,27 @@ export function Kuis({
 
       <section className="mt-5 flex-1 pb-4">
         <div className="rounded-lg border border-line bg-surface p-5">
-          <p className="text-[15px] font-medium leading-relaxed whitespace-pre-line text-ink">
-            <span className="mr-1.5 font-bold text-aksen">{current.nomor}.</span>
-            {teksSoal(current.soal)}
-          </p>
-          {current.tabel && <TabelSoal tabel={current.tabel} />}
           {gambarSoal && (
             <img
               key={current.nomor}
               src={srcGambar(gambarSoal)}
               alt={`Gambar soal nomor ${current.nomor}`}
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
+              }}
+              className="mb-3 h-auto w-full rounded-md border border-line"
+            />
+          )}
+          <p className="text-[15px] font-medium leading-relaxed whitespace-pre-line text-ink">
+            <span className="mr-1.5 font-bold text-aksen">{current.nomor}.</span>
+            {teksSoal(current.soal)}
+          </p>
+          {current.tabel && <TabelSoal tabel={current.tabel} />}
+          {gambarPilihan && (
+            <img
+              key={`p-${current.nomor}`}
+              src={srcGambar(gambarPilihan)}
+              alt={`Gambar pilihan jawaban nomor ${current.nomor}`}
               onError={(e) => {
                 e.currentTarget.style.display = "none";
               }}
@@ -272,18 +282,6 @@ export function Kuis({
             );
           })}
         </div>
-
-        {gambarPilihan && (
-          <img
-            key={`p-${current.nomor}`}
-            src={srcGambar(gambarPilihan)}
-            alt={`Gambar pilihan jawaban nomor ${current.nomor}`}
-            onError={(e) => {
-              e.currentTarget.style.display = "none";
-            }}
-            className="mt-4 h-auto w-full rounded-md border border-line"
-          />
-        )}
       </section>
 
       <div className="sticky bottom-0 -mx-4 mt-auto border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
@@ -341,7 +339,7 @@ export function Kuis({
 
       {menuBuka && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center"
+          className="fixed inset-0 z-50 flex justify-end bg-black/40"
           role="dialog"
           aria-modal="true"
           aria-label="Daftar soal"
@@ -353,7 +351,7 @@ export function Kuis({
             onClick={() => setMenuBuka(false)}
             className="absolute inset-0 cursor-default"
           />
-          <div className="relative max-h-[80dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl">
+          <div className="relative h-full w-72 max-w-[85vw] overflow-y-auto bg-surface p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-sm font-semibold text-ink">Daftar soal</h2>
               <button
@@ -364,7 +362,8 @@ export function Kuis({
                 Tutup
               </button>
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+            <p className="mt-2 text-xs font-semibold text-ink">Pilih nomor</p>
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-2.5 rounded-sm bg-ok" />
                 Sudah dijawab ({terjawab})
@@ -374,7 +373,7 @@ export function Kuis({
                 Belum ({total - terjawab})
               </span>
             </div>
-            <div className="mt-3 grid grid-cols-6 gap-2 sm:grid-cols-8">
+            <div className="mt-3 grid grid-cols-5 gap-2">
               {soal.map((s, i) => {
                 const sudah = Boolean(tersimpan[String(s.nomor)]);
                 const aktif = i === index;
@@ -471,9 +470,10 @@ function Hasil({
       <header className="flex items-center justify-between gap-3 pt-1">
         <Link
           href="/"
-          className={`-ml-1 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-muted transition hover:text-ink ${FOKUS}`}
+          className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink transition hover:border-cta active:scale-[.99] ${FOKUS}`}
         >
-          ← Beranda
+          <span aria-hidden="true">←</span>
+          Beranda
         </Link>
         <span className="rounded-md bg-aksen-bg px-2 py-1 text-xs font-extrabold text-aksen">
           Tryout {tryout}
