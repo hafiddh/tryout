@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { query } from "@/lib/db";
-import { ambilPengguna } from "@/lib/session";
+import { ambilPengguna, type Pengguna } from "@/lib/session";
 import { HURUF, type HasilItem, type HasilKuis, type Huruf } from "@/lib/soal";
 
 type SimpanResult =
@@ -20,12 +20,14 @@ const HURUF_SET = new Set<string>(HURUF);
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function siapkanPengguna() {
+type Siap = { user: Pengguna; tryout: number } | { error: string };
+
+async function siapkanPengguna(): Promise<Siap> {
   const user = await ambilPengguna();
-  if (!user) return { error: "Sesi berakhir. Silakan masuk kembali." } as const;
+  if (!user) return { error: "Sesi berakhir. Silakan masuk kembali." };
   const tryout = user.active_tryout;
-  if (tryout == null) return { error: "Pilih tryout dulu di beranda." } as const;
-  return { user, tryout } as const;
+  if (tryout == null) return { error: "Pilih tryout dulu di beranda." };
+  return { user, tryout };
 }
 
 type PosisiResult = { ok: true; attemptId: string } | { error: string };
