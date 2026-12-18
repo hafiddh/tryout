@@ -187,15 +187,24 @@ export function Kuis({
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex items-center justify-between gap-2 pt-1">
+      <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 pt-1">
         <Link
           href="/"
-          className={`inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink transition hover:border-cta active:scale-[.99] ${FOKUS}`}
+          className={`inline-flex min-h-11 items-center justify-self-start gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink transition hover:border-cta active:scale-[.99] ${FOKUS}`}
         >
           <span aria-hidden="true">←</span>
           Beranda
         </Link>
-        <div className="flex items-center gap-1.5">
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-extrabold tabular-nums ${
+            sisa <= 300
+              ? "border border-wrong-border bg-wrong-bg text-wrong"
+              : "bg-aksen-bg text-aksen"
+          }`}
+        >
+          {formatSisa(sisa)}
+        </span>
+        <div className="flex items-center gap-1.5 justify-self-end">
           <button
             type="button"
             onClick={() => setMenuBuka(true)}
@@ -229,18 +238,9 @@ export function Kuis({
             </span>
           )}
         </div>
-        <div className="shrink-0 text-right">
-          <span
-            className={`block font-semibold tabular-nums ${
-              sisa <= 300 ? "text-wrong" : "text-ink"
-            }`}
-          >
-            Sisa {formatSisa(sisa)}
-          </span>
-          <span className="tabular-nums">
-            Soal {current.nomor} · {index + 1}/{total}
-          </span>
-        </div>
+        <span className="shrink-0 tabular-nums">
+          Soal {current.nomor} · {index + 1}/{total}
+        </span>
       </div>
       <div
         className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-line"
