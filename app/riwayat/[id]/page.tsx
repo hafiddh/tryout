@@ -11,6 +11,7 @@ import {
 } from "@/lib/kategori";
 import { ambilPengguna } from "@/lib/session";
 import { HURUF, type Huruf, type Opsi, type Tabel } from "@/lib/soal";
+import { HapusRiwayatButton } from "./hapus-button";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -65,13 +66,16 @@ async function Detail({ params }: Props) {
   if (a.tryout == null) {
     return (
       <div className="flex flex-1 flex-col gap-5">
-        <Link
-          href="/"
-          className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink transition hover:border-cta active:scale-[.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
-        >
-          <span aria-hidden="true">←</span>
-          Beranda
-        </Link>
+        <header className="flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink transition hover:border-cta active:scale-[.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
+          >
+            <span aria-hidden="true">←</span>
+            Beranda
+          </Link>
+          <HapusRiwayatButton id={id} />
+        </header>
         <div className="rounded-lg border border-line bg-surface p-6 text-center">
           <h1 className="text-xs font-semibold text-muted">
             Riwayat {a.kategori ?? "Latihan"}
@@ -195,9 +199,12 @@ async function Detail({ params }: Props) {
           <span aria-hidden="true">←</span>
           Beranda
         </Link>
-        <span className="rounded-full bg-aksen-bg px-2.5 py-1 text-xs font-extrabold text-aksen">
-          Tryout {a.tryout}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-aksen-bg px-2.5 py-1 text-xs font-extrabold text-aksen">
+            Tryout {a.tryout}
+          </span>
+          <HapusRiwayatButton id={id} />
+        </div>
       </header>
 
       <div className="mt-4 rounded-lg border border-line bg-surface p-6 text-center">
